@@ -5,8 +5,8 @@ Created on Mon Feb  7 08:57:09 2022
 @author: bezbakri
 """
 
-import nextcord as discord
-from nextcord.ext import commands
+import discord as discord
+from discord.ext import commands
 
 class owner(commands.Cog):
     def __init__(self, bot):
@@ -22,7 +22,7 @@ class owner(commands.Cog):
         Remember to use dot path. e.g: cogs.owner"""
 
         try:
-            self.bot.load_extension(cog)
+            await self.bot.load_extension(cog)
         except Exception as e:
             await ctx.send(f'**`ERROR:`** {type(e).__name__} - {e}')
         else:
@@ -35,7 +35,7 @@ class owner(commands.Cog):
         Remember to use dot path. e.g: cogs.owner"""
 
         try:
-            self.bot.unload_extension(cog)
+            await self.bot.unload_extension(cog)
         except Exception as e:
             await ctx.send(f'**`ERROR:`** {type(e).__name__} - {e}')
         else:
@@ -48,13 +48,13 @@ class owner(commands.Cog):
         Remember to use dot path. e.g: cogs.owner"""
 
         try:
-            self.bot.unload_extension(cog)
-            self.bot.load_extension(cog)
+            await self.bot.unload_extension(cog)
+            await self.bot.load_extension(cog)
         except Exception as e:
             await ctx.send(f'**`ERROR:`** {type(e).__name__} - {e}')
         else:
             await ctx.send('**`SUCCESS`**')
 
 
-def setup(bot):
-    bot.add_cog(owner(bot))
+async def setup(bot):
+    await bot.add_cog(owner(bot))

@@ -5,10 +5,9 @@ Created on Wed Dec 29 21:43:23 2021
 @author: bezbakri
 """
 
-import nextcord as discord
-from nextcord import Interaction
-from nextcord.ext import commands
-from nextcord.ext import menus
+import discord
+from discord import Interaction
+from discord.ext import commands
 import requests
 from PIL import Image, ImageDraw, ImageFont, ImageSequence, ImageOps
 import os
@@ -20,6 +19,7 @@ import textwrap
 from string import ascii_letters
 import io
 from pilmoji import Pilmoji
+import asyncio
 
 load_dotenv()
 
@@ -65,58 +65,80 @@ def convert_to_k(number):
     elif len(number)>5:
         number = number[:4].replace(",", ".").rstrip(".")+"K"
     return number
-                
-    
-class MyButtonMenu(menus.Menu):
-    def __init__(self, search_query, result):
-        super().__init__()
-        self.search_query = search_query
-        self.result = result
-        self.result_to_show_index = 0
-    
-    async def send_initial_message(self, ctx, channel):
-        result_to_show = self.result['items'][self.result_to_show_index]
-        image_link = result_to_show['link']
-        embed_color = member_role_color(ctx.author)
-        embed_url = result_to_show['image']['contextLink']
-        embed = discord.Embed(title = f"{self.search_query}", url = embed_url, color = embed_color)
-        embed.set_image(url = image_link)
-        embed.set_footer(text = f"Requested by {ctx.author.display_name}", icon_url = ctx.author.avatar.url)
-        embed.timestamp = datetime.utcnow()
-        return await channel.send(embed = embed)
-    @menus.button("⬅️")
-    async def last_image(self, payload):
-        self.result_to_show_index = self.result_to_show_index - 1 if self.result_to_show_index != 0 else 0
-        result_to_show = self.result['items'][self.result_to_show_index]
-        image_link = result_to_show['link']
-        embed_color = member_role_color(self.ctx.author)
-        embed_url = result_to_show['image']['contextLink']
-        embed = discord.Embed(title = f"{self.search_query}", url = embed_url, color = embed_color)
-        embed.set_image(url = image_link)
-        embed.set_footer(text = f"Requested by {self.ctx.author.display_name}", icon_url = self.ctx.author.avatar.url)
-        embed.timestamp = datetime.utcnow()
-        await self.message.edit(embed = embed)
 
-    @menus.button("➡️")
-    async def next_image(self, payload):
-        self.result_to_show_index = self.result_to_show_index + 1 if self.result_to_show_index != len(self.result['items']) else len(self.result['items'])
-        result_to_show = self.result['items'][self.result_to_show_index]
-        image_link = result_to_show['link']
-        embed_color = member_role_color(self.ctx.author)
-        embed_url = result_to_show['image']['contextLink']
-        embed = discord.Embed(title = f"{self.search_query}", url = embed_url, color = embed_color)
-        embed.set_image(url = image_link)
-        embed.set_footer(text = f"Requested by {self.ctx.author.display_name}", icon_url = self.ctx.author.avatar.url)
-        embed.timestamp = datetime.utcnow()
-        await self.message.edit(embed = embed)
 
-    @menus.button("🟥")
-    async def on_stop(self, payload):
+def search_images(query):
+    """Return a list of (image_url, page_url). Swap this out to change search provider."""
+    # Built per call: the client isn't thread-safe
+    service = build("customsearch", "v1", developerKey=api_key)
+    result = service.cse().list(q=query, cx=cse_token, searchType="image").execute()
+    return [(item["link"], item["image"]["contextLink"]) for item in result.get("items", [])]
+    
+class ImagePaginator(discord.ui.View):
+    def __init__(self, author, query, results):
+        super().__init__(timeout=180)
+        self.author = author
+        self.query = query
+        self.results = results
+        self.index = 0
+        self.message = None
+        self.update_buttons()
+ 
+    def make_embed(self):
+        image_url, page_url = self.results[self.index]
+        embed = discord.Embed(
+            title=self.query[:256],
+            url=page_url,
+            color=member_role_color(self.author),
+            timestamp=discord.utils.utcnow(),
+        )
+        embed.set_image(url=image_url)
+        embed.set_footer(
+            text=f"Requested by {self.author.display_name}",
+            icon_url=self.author.display_avatar.url,
+        )
+        return embed
+ 
+    def update_buttons(self):
+        self.previous_image.disabled = self.index == 0
+        self.next_image.disabled = self.index == len(self.results) - 1
+ 
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.user.id == self.author.id:
+            return True
+        await interaction.response.send_message("Run your own search!", ephemeral=True)
+        return False
+ 
+    async def show_page(self, interaction, step):
+        self.index = max(0, min(self.index + step, len(self.results) - 1))
+        self.update_buttons()
+        await interaction.response.edit_message(embed=self.make_embed(), view=self)
+ 
+    @discord.ui.button(emoji="⬅️", style=discord.ButtonStyle.secondary)
+    async def previous_image(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.show_page(interaction, -1)
+ 
+    @discord.ui.button(emoji="➡️", style=discord.ButtonStyle.secondary)
+    async def next_image(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.show_page(interaction, 1)
+ 
+    @discord.ui.button(emoji="🟥", style=discord.ButtonStyle.secondary)
+    async def stop_paging(self, interaction: discord.Interaction, button: discord.ui.Button):
         self.stop()
-        
-    @menus.button("🗑️")
-    async def delete_message(self, payload):
-        await self.message.delete()
+        await interaction.response.edit_message(view=None)
+ 
+    @discord.ui.button(emoji="🗑️", style=discord.ButtonStyle.secondary)
+    async def delete_result(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.stop()
+        await interaction.response.defer()
+        await interaction.delete_original_response()
+ 
+    async def on_timeout(self):
+        if self.message:
+            try:
+                await self.message.edit(view=None)
+            except discord.NotFound:
+                pass
         
 class ImageCommands(commands.Cog):
     def __init__(self, bot):
@@ -235,31 +257,28 @@ class ImageCommands(commands.Cog):
     
     
     @commands.command(
-        name = "image",
-        aliases = ["img", "i"],
-        help = "Searches for images. Aliases are img and i.",
-        brief = "Image search command"
+        name="image",
+        aliases=["img", "i"],
+        help="Searches for images. Aliases are img and i.",
+        brief="Image search command",
     )
-    
-    async def only_100_queries_a_day(self, ctx, *search_query):
-        
-        search_query = " ".join(search_query)
-        
-        await ctx.channel.send(f"Starting search for {search_query}...")
-        
-        #image_name = "assets/search_result.png"
-        
+    async def only_100_queries_a_day(self, ctx, *, search_query: str):
+        await ctx.send(f"Starting search for {search_query}...")
+ 
         try:
-            result = resource.list(q=search_query, cx=cse_token, searchType='image').execute()
-            await ctx.channel.send("Search done!")
-            #result_to_show_index = random.randint(0, len(result['items']))
-            
-            
-        except:
-            await ctx.channel.send("Search failed. Try again, or not.")
-        
-        image_result_message = MyButtonMenu(search_query, result) 
-        await image_result_message.start(ctx)
+            results = await asyncio.to_thread(search_images, search_query)
+        except Exception as error:
+            print(f"Image search failed: {error!r}")
+            await ctx.send("Search failed. Try again, or not.")
+            return
+ 
+        if not results:
+            await ctx.send("No images found.")
+            return
+ 
+        await ctx.send("Search done!")
+        view = ImagePaginator(ctx.author, search_query, results)
+        view.message = await ctx.send(embed=view.make_embed(), view=view)
     
     @commands.command(
         name = "dialog",
@@ -803,89 +822,89 @@ class ImageCommands(commands.Cog):
             
     
     #slash version of trump command
-    @discord.slash_command(name = "trumptwit", description = "Trump tweets what you say!")
-    async def slash_command_cog(self, 
-                                interaction:Interaction,
-                                text:str 
-                                ):
+    # @discord.slash_command(name = "trumptwit", description = "Trump tweets what you say!")
+    # async def slash_command_cog(self, 
+    #                             interaction:Interaction,
+    #                             text:str 
+    #                             ):
         
                     
-        font = ImageFont.truetype("assets/HelveticaNeueLight.ttf", size = 58)
+    #     font = ImageFont.truetype("assets/HelveticaNeueLight.ttf", size = 58)
         
-        # Calculate the average length of a single character of our font.
-        # Note: this takes into account the specific font and font size.
-        avg_char_width = sum(font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
-        # Translate this average length into a character count
-        max_char_count = int(1050/ avg_char_width)
-        # Create a wrapped text object using scaled character count
-        text = textwrap.fill(text=text, width=max_char_count).replace("\\n", "\n")
+    #     # Calculate the average length of a single character of our font.
+    #     # Note: this takes into account the specific font and font size.
+    #     avg_char_width = sum(font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
+    #     # Translate this average length into a character count
+    #     max_char_count = int(1050/ avg_char_width)
+    #     # Create a wrapped text object using scaled character count
+    #     text = textwrap.fill(text=text, width=max_char_count).replace("\\n", "\n")
         
-        text_image_y_dimension = 100
-        for i in text:
-            if i == "\n":
-                text_image_y_dimension+=60
+    #     text_image_y_dimension = 100
+    #     for i in text:
+    #         if i == "\n":
+    #             text_image_y_dimension+=60
         
-        mode = "RGB"
-        size = (1094, text_image_y_dimension)
-        color = (255, 255, 255)
-        text_image = Image.new(mode, size, color)
+    #     mode = "RGB"
+    #     size = (1094, text_image_y_dimension)
+    #     color = (255, 255, 255)
+    #     text_image = Image.new(mode, size, color)
         
-        #writing_text = ImageDraw.Draw(text_image)
-        writing_text = Pilmoji(text_image)
-        writing_text.text(xy=(0, 0), text=text, font=font, fill='#000000')
-        
-        
-        
-        
-        trump_tweet_header_path = "assets/trump_tweet_header.png"
-        trump_tweet_footer_path = "assets/trump_tweet_footer.png"
-        
-        
-        trump_tweet_footer = Image.open(trump_tweet_footer_path)
-        font_ratio = ImageFont.truetype("assets/HelveticaNeueBold.ttf", size = 36)
-        font_datestamp = ImageFont.truetype("assets/ArialMdm.ttf", size = 26)
-        retweets = retweets_and_likes_generator(8000, 100000)
-        likes = retweets_and_likes_generator(10000, 250000)
-        trump_tweet_ratio = ImageDraw.Draw(trump_tweet_footer)
-        
-        #the retweets-likes
-        trump_tweet_ratio.text(xy = (42, 45), text = retweets, font = font_ratio, fill = "#438DCB")
-        trump_tweet_ratio.text(xy = (210, 45), text = likes, font = font_ratio, fill = "#438DCB")
-        
-        
-        
-        #the datestamp
-        
-        timestamp, datestamp = date_generator()
-        trump_tweet_ratio.text(xy = (42, 134), text = timestamp, font = font_datestamp, fill = "#6E777E")
-        trump_tweet_ratio.text(xy = (170, 134), text = datestamp, font = font_datestamp, fill = "#6E777E")
-        
-        
-        trump_tweet_header = Image.open(trump_tweet_header_path)
-        
-        
-        
-        trump_tweet_y_dimension = text_image_y_dimension + 338
-        mode = "RGB"
-        size = (1200, trump_tweet_y_dimension)
-        color = (255, 255, 255)
-        trump_tweet = Image.new(mode, size, color)
-        
-        trump_tweet.paste(trump_tweet_header)
-        trump_tweet.paste(text_image, (42, 150))
-        trump_tweet.paste(trump_tweet_footer, (0, text_image_y_dimension+151))
+    #     #writing_text = ImageDraw.Draw(text_image)
+    #     writing_text = Pilmoji(text_image)
+    #     writing_text.text(xy=(0, 0), text=text, font=font, fill='#000000')
         
         
         
         
-        with io.BytesIO() as image_binary:
-             trump_tweet.save(image_binary, 'PNG')
-             image_binary.seek(0)
-             await interaction.response.send_message(file=discord.File(fp=image_binary, filename='trump_says.png'))
+    #     trump_tweet_header_path = "assets/trump_tweet_header.png"
+    #     trump_tweet_footer_path = "assets/trump_tweet_footer.png"
+        
+        
+    #     trump_tweet_footer = Image.open(trump_tweet_footer_path)
+    #     font_ratio = ImageFont.truetype("assets/HelveticaNeueBold.ttf", size = 36)
+    #     font_datestamp = ImageFont.truetype("assets/ArialMdm.ttf", size = 26)
+    #     retweets = retweets_and_likes_generator(8000, 100000)
+    #     likes = retweets_and_likes_generator(10000, 250000)
+    #     trump_tweet_ratio = ImageDraw.Draw(trump_tweet_footer)
+        
+    #     #the retweets-likes
+    #     trump_tweet_ratio.text(xy = (42, 45), text = retweets, font = font_ratio, fill = "#438DCB")
+    #     trump_tweet_ratio.text(xy = (210, 45), text = likes, font = font_ratio, fill = "#438DCB")
+        
+        
+        
+    #     #the datestamp
+        
+    #     timestamp, datestamp = date_generator()
+    #     trump_tweet_ratio.text(xy = (42, 134), text = timestamp, font = font_datestamp, fill = "#6E777E")
+    #     trump_tweet_ratio.text(xy = (170, 134), text = datestamp, font = font_datestamp, fill = "#6E777E")
+        
+        
+    #     trump_tweet_header = Image.open(trump_tweet_header_path)
+        
+        
+        
+    #     trump_tweet_y_dimension = text_image_y_dimension + 338
+    #     mode = "RGB"
+    #     size = (1200, trump_tweet_y_dimension)
+    #     color = (255, 255, 255)
+    #     trump_tweet = Image.new(mode, size, color)
+        
+    #     trump_tweet.paste(trump_tweet_header)
+    #     trump_tweet.paste(text_image, (42, 150))
+    #     trump_tweet.paste(trump_tweet_footer, (0, text_image_y_dimension+151))
+        
+        
+        
+        
+    #     with io.BytesIO() as image_binary:
+    #          trump_tweet.save(image_binary, 'PNG')
+    #          image_binary.seek(0)
+    #          await interaction.response.send_message(file=discord.File(fp=image_binary, filename='trump_says.png'))
     
     
         
 
 
-def setup(bot):
-    bot.add_cog(ImageCommands(bot))
+async def setup(bot):
+    await bot.add_cog(ImageCommands(bot))

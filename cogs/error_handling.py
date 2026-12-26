@@ -7,8 +7,8 @@ Custom error classes from errors.py: https://github.com/nwunderly/ouranos/blob/m
 Note: this code is untested but should help with implementing custom error handling for something like command responses.
 """
 
-from nextcord.ext import commands
-import nextcord as discord
+from discord.ext import commands
+import discord
 
 TICK_RED = "❌"
 
@@ -85,5 +85,5 @@ class ErrorHandler(commands.Cog):
             pass
 
 
-def setup(bot):
-    bot.add_cog(ErrorHandler(bot))
+async def setup(bot):
+    await bot.add_cog(ErrorHandler(bot))

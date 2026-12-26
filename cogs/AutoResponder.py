@@ -5,9 +5,9 @@ Created on Thu Feb  3 22:11:01 2022
 @author: bezbakri
 """
 
-import nextcord as discord
+import discord
 import os
-from nextcord.ext import commands
+from discord.ext import commands
 from dotenv import load_dotenv
 import prefix
 import re
@@ -127,5 +127,5 @@ class AutoResponder(commands.Cog):
         await ctx.send(f'"im" response toggled to {add}')
 
 
-def setup(bot):
-    bot.add_cog(AutoResponder(bot))
+async def setup(bot):
+    await bot.add_cog(AutoResponder(bot))

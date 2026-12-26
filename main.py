@@ -5,16 +5,17 @@ Created on Sat Dec 25 18:42:42 2021
 @author: bezbakri
 """
 
-import nextcord as discord
-from nextcord import Interaction, Message
+import discord as discord
+from discord import Interaction, Message
 from datetime import datetime, timezone
 import pytz
 import os
 from os.path import join, isfile
 from dotenv import load_dotenv
-from nextcord.ext import commands
+from discord.ext import commands
 import sys, traceback
 import json
+import random
 
 
 load_dotenv()
@@ -32,7 +33,7 @@ def get_prefix(client, message):
 
 intents = discord.Intents.default()
 intents.members = True
-#intents.message_content = True
+intents.message_content = True
 
 
 bot = commands.Bot(command_prefix = (get_prefix), intents = intents)
@@ -48,16 +49,9 @@ cog_dir = "cogs"
                       'cogs.owner',
                       'cogs.WikiCommands',
                       'cogs.Translate']"""
-initial_extensions = [f.replace(".py", "") for f in os.listdir(cog_dir) if isfile(join(cog_dir, f))]
+initial_extensions = [f"cogs.{f.replace(".py", "")}" for f in os.listdir(cog_dir) if isfile(join(cog_dir, f))]
 
-
-if __name__ == '__main__':
-    global cogs_added
-    cogs_added = 0
-    for extension in initial_extensions:
-        bot.load_extension(cog_dir + "." + extension)
-        cogs_added+=1
-
+        
 
 @bot.event
 async def on_ready():
@@ -71,11 +65,18 @@ async def on_ready():
     display_time = start_time.strftime("%Y/%m/%d %H:%M:%S")
     await bot.change_presence(activity=discord.Activity(type=discord.ActivityType.playing, name=f"with {len(bot.guilds)} war criminal bunkers"))
     channel = bot.get_channel(924331444661284914)
+    cogs_added = 0
+    print(initial_extensions)
+    for extension in initial_extensions:
+        await bot.load_extension(extension)
+        print(f"{extension} added")
+        cogs_added+=1
+            
     await channel.send("I am alive <:hellofriends:943005593566838794>")
     await channel.send(f"Added {cogs_added} out of {len(initial_extensions)} cogs")
 
 
-@bot.command(
+@bot.hybrid_command(
     name = "test",
     help = "Tells you how long the bot's been running for. In GMT format.",
     brief = "Is the bot working?"
@@ -87,7 +88,7 @@ async def pls_respond(ctx):
 
     
 
-@bot.command(
+@bot.hybrid_command(
     name = "ping",
     help = "Pongs back at ya. That's all.",
     brief = "pong"
@@ -95,14 +96,20 @@ async def pls_respond(ctx):
 async def finally_work_pls(ctx):
     await ctx.channel.send(f"pong :ping_pong:\nMy latency is **{round(bot.latency*1000)} ms**")
 
-@bot.slash_command(name = "peeng", description = "Pongs back at ya. That's all.")
-async def slash_test(interaction:Interaction):
-    await interaction.response.send_message(f"pong :ping_pong:\nMy latency is **{round(bot.latency*1000)} ms**")
+# @bot.slash_command(name = "peeng", description = "Pongs back at ya. That's all.")
+# async def slash_test(interaction:Interaction):
+#     await interaction.response.send_message(f"pong :ping_pong:\nMy latency is **{round(bot.latency*1000)} ms**")
 
-@bot.slash_command(name = "say", description = "Repeats whatever you say.")
-async def say(interaction: Interaction, message: str):
-    await interaction.response.send_message(message)
+# @bot.slash_command(name = "say", description = "Repeats whatever you say.")
+# async def say(interaction: Interaction, message: str):
+#     await interaction.response.send_message(message)
     
+
+@bot.hybrid_command(name = "decide", help = "Decides whether you should do it or not.")
+async def decide(ctx):
+    response_list = ["Yes!", "No!"]
+    choice = random.randint(0,1)
+    await ctx.send(response_list[choice])
 
 @bot.command()
 @commands.has_permissions(administrator=True)

@@ -4,8 +4,8 @@ Created on Mon Dec 27 16:51:13 2021
 
 @author: bezbakri
 """
-import nextcord as discord
-from nextcord.ext import commands
+import discord
+from discord.ext import commands
 import json
 
 

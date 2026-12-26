@@ -5,8 +5,8 @@ Created on Tue Jun  7 19:37:32 2022
 @author: bezbakri
 """
 
-import nextcord as discord
-from nextcord.ext import commands
+import discord
+from discord.ext import commands
 import requests
 import os
 from dotenv import load_dotenv
@@ -223,5 +223,5 @@ class WikiCommands(commands.Cog):
             await ctx.send("Some error occurred idk bru 🤓")
         
         
-def setup(bot):
-    bot.add_cog(WikiCommands(bot))
+async def setup(bot):
+    await bot.add_cog(WikiCommands(bot))

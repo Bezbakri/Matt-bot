@@ -4,10 +4,10 @@ Created on Mon Dec 27 16:26:15 2021
 
 @author: bezbakri
 """
-import nextcord as discord
-from nextcord import Interaction
+import discord
+from discord import Interaction
 import random
-from nextcord.ext import commands
+from discord.ext import commands
 import prefix
 from datetime import datetime
 import csv
@@ -239,8 +239,8 @@ The reason is the left's lack of work ethic ('go fast' rather than 'do it right'
                 await ctx.channel.send(copypasta_to_send.replace("\\n", "\n"))
     
     """
-    @commands.command(
-        name = "hicutie~",
+    @commands.hybrid_command(
+        name = "hicutie",
         help = """Replies with a password like a filthy bottom. :pleading_face:
             If you want to know why this bot has this command, type in \"$hicutie~ why\".""",
         brief = "Password generator"
@@ -276,7 +276,7 @@ The reason is the left's lack of work ethic ('go fast' rather than 'do it right'
                 emoji_index = random.randint(0, 2)
                 password_ += emoji_list[emoji_index]
             await ctx.channel.send(password_)
-    @commands.command(
+    @commands.hybrid_command(
     name = "botlore",
     help = "Tells you about itself",
     brief = "Bot lore"
@@ -296,14 +296,6 @@ The reason is the left's lack of work ethic ('go fast' rather than 'do it right'
         channel_to_send = self.bot.get_channel(int(channel_from_user))
         await channel_to_send.send(message)
         await ctx.channel.send(f"Sent message to #{channel_to_send}")
-        
-    
-    
-    @discord.slash_command(name = "decide", description = "Decides whether you should do it or not.")
-    async def decide(self, interaction: Interaction):
-        response_list = ["Yes!", "No!"]
-        choice = random.randint(0,1)
-        await interaction.response.send_message(response_list[choice])
     
     @commands.command(
         name = "telephone",
@@ -337,5 +329,5 @@ The reason is the left's lack of work ethic ('go fast' rather than 'do it right'
                 break
 
     
-def setup(bot):
-    bot.add_cog(FunCommands(bot))
+async def setup(bot):
+    await bot.add_cog(FunCommands(bot))
