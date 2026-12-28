@@ -67,10 +67,17 @@ async def on_ready():
     channel = bot.get_channel(924331444661284914)
     cogs_added = 0
     print(initial_extensions)
-    for extension in initial_extensions:
-        await bot.load_extension(extension)
-        print(f"{extension} added")
-        cogs_added+=1
+    if cogs_added != initial_extensions:
+        for extension in initial_extensions:
+            try:
+                await bot.load_extension(extension)
+                print(f"{extension} added")
+                cogs_added+=1
+            except commands.errors.ExtensionAlreadyLoaded as eal:
+                cogs_added += 1
+                print(eal)
+            except Exception as E:
+                await channel.send(E)
             
     await channel.send("I am alive <:hellofriends:943005593566838794>")
     await channel.send(f"Added {cogs_added} out of {len(initial_extensions)} cogs")

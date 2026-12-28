@@ -4,6 +4,7 @@ import traceback
 
 from deep_translator import GoogleTranslator, single_detection
 from deep_translator.exceptions import LanguageNotSupportedException
+from translate import Translator
 from discord.ext import commands
 from dotenv import load_dotenv
 
@@ -13,7 +14,8 @@ TRANSLATION_API_KEY = os.getenv("TRANSLATION_API_KEY")
 
 
 def run_translation(text, target):
-    return GoogleTranslator(source="auto", target=target).translate(text)
+    translator = Translator(to_lang=target)
+    return translator.translate(text)
 
 
 class Translate(commands.Cog):

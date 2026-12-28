@@ -343,7 +343,7 @@ class ImageCommands(commands.Cog):
         
         # Calculate the average length of a single character of our font.
         # Note: this takes into account the specific font and font size.
-        avg_char_width = sum(font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
+        avg_char_width = font.size
         # Translate this average length into a character count
         max_char_count = int(1050/ avg_char_width)
         # Create a wrapped text object using scaled character count
@@ -495,71 +495,74 @@ class ImageCommands(commands.Cog):
     )
     async def meme_caption(self, ctx, image_link = None, *, caption = None):
         meme_format = await self.get_asset_from_user(ctx, image_link, allow_gif = True)
-        if caption:
-            caption = "".join(caption)
-            caption = meme_format[1]+ " " + caption
-        else:
-            caption = meme_format[1]
-        caption = caption.strip()
-        meme_format = meme_format[0]
-        meme_format_type = meme_format.format
-        meme_format_x_dimension, meme_format_y_dimension = meme_format.size
-        aspect_ratio = meme_format_y_dimension/meme_format_x_dimension
-        meme_width = 600
-        meme_format_height = int(meme_width*aspect_ratio)
+        try:
+            if caption:
+                caption = "".join(caption)
+                caption = meme_format[1]+ " " + caption
+            else:
+                caption = meme_format[1]
+            caption = caption.strip()
+            meme_format = meme_format[0]
+            meme_format_type = meme_format.format
+            meme_format_x_dimension, meme_format_y_dimension = meme_format.size
+            aspect_ratio = meme_format_y_dimension/meme_format_x_dimension
+            meme_width = 600
+            meme_format_height = int(meme_width*aspect_ratio)
 
-        font = ImageFont.truetype("assets/caption.ttf", size = 54)
-        
-        avg_char_width = sum(font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
-        max_char_count = int(625/avg_char_width)
-        caption = textwrap.fill(text = caption, width = max_char_count).replace("\\n", "\n")
-        
-        caption_y_dimension = 100
-        for i in caption:
-            if i == "\n":
-                caption_y_dimension+=60
-        mode = "RGB"
-        size = (meme_width, caption_y_dimension)
-        color = (255, 255, 255)
-        caption_image = Image.new(mode, size, color)
-        
-        writing_text = Pilmoji(caption_image)
-        writing_text.text(xy = (300, 25), text = caption, font = font, fill = '#000000', anchor = "ma", align= "center",)
-        del writing_text
-        
-        meme_size = (meme_width, caption_y_dimension + meme_format_height)
-        
-        
-        
-        if meme_format_type != "GIF":
-            meme_format = meme_format.resize((meme_width, meme_format_height))
-            meme = Image.new(mode, meme_size, color)
-            meme.paste(caption_image)
-            meme.paste(meme_format, (0, caption_y_dimension))
+            font = ImageFont.truetype("assets/caption.ttf", size = 54)
             
-            with io.BytesIO() as image_binary:
-                 meme.save(image_binary, 'PNG')
-                 image_binary.seek(0)
-                 await ctx.send(file=discord.File(fp=image_binary, filename='caption.png'))
+            avg_char_width = font.size
+            max_char_count = int(650/avg_char_width)
+            caption = textwrap.fill(text = caption, width = max_char_count).replace("\\n", "\n")
             
-        else:
-            frames = []
+            caption_y_dimension = 100
+            for i in caption:
+                if i == "\n":
+                    caption_y_dimension+=60
+            mode = "RGB"
+            size = (meme_width, caption_y_dimension)
+            color = (255, 255, 255)
+            caption_image = Image.new(mode, size, color)
             
-            for frame in ImageSequence.Iterator(meme_format):
-                meme_frame = Image.new(mode, meme_size, color)
-                frame = frame.resize((meme_width, meme_format_height))
-                meme_frame.paste(caption_image)
-                meme_frame.paste(frame, (0, caption_y_dimension))
-                meme_frame_byte_stream = io.BytesIO()
-                meme_frame.save(meme_frame_byte_stream, "GIF")
-                meme_frame = Image.open(meme_frame_byte_stream)
-                frames.append(meme_frame)
-            avg_duration = meme_format.info['duration']
-            meme_first_frame = frames[0]
-            with io.BytesIO() as image_binary:
-                 meme_first_frame.save(image_binary, format = 'GIF', append_images = frames[1:], save_all = True, loop=0, duration = avg_duration)
-                 image_binary.seek(0)
-                 await ctx.send(file=discord.File(fp=image_binary, filename='caption.gif'))
+            writing_text = Pilmoji(caption_image)
+            writing_text.text(xy = (300, 25), text = caption, font = font, fill = '#000000', anchor = "ma", align= "center",)
+            del writing_text
+            
+            meme_size = (meme_width, caption_y_dimension + meme_format_height)
+            
+            
+            
+            if meme_format_type != "GIF":
+                meme_format = meme_format.resize((meme_width, meme_format_height))
+                meme = Image.new(mode, meme_size, color)
+                meme.paste(caption_image)
+                meme.paste(meme_format, (0, caption_y_dimension))
+                
+                with io.BytesIO() as image_binary:
+                    meme.save(image_binary, 'PNG')
+                    image_binary.seek(0)
+                    await ctx.send(file=discord.File(fp=image_binary, filename='caption.png'))
+                
+            else:
+                frames = []
+                
+                for frame in ImageSequence.Iterator(meme_format):
+                    meme_frame = Image.new(mode, meme_size, color)
+                    frame = frame.resize((meme_width, meme_format_height))
+                    meme_frame.paste(caption_image)
+                    meme_frame.paste(frame, (0, caption_y_dimension))
+                    meme_frame_byte_stream = io.BytesIO()
+                    meme_frame.save(meme_frame_byte_stream, "GIF")
+                    meme_frame = Image.open(meme_frame_byte_stream)
+                    frames.append(meme_frame)
+                avg_duration = meme_format.info['duration']
+                meme_first_frame = frames[0]
+                with io.BytesIO() as image_binary:
+                    meme_first_frame.save(image_binary, format = 'GIF', append_images = frames[1:], save_all = True, loop=0, duration = avg_duration)
+                    image_binary.seek(0)
+                    await ctx.send(file=discord.File(fp=image_binary, filename='caption.gif'))
+        except Exception as E:
+            await ctx.send(f"Error: {E}")
     
     @commands.command(
         name = "motivation",
@@ -587,11 +590,11 @@ class ImageCommands(commands.Cog):
         title_font = ImageFont.truetype("assets/motivation.ttf", size = 64)
         subtitle_font = ImageFont.truetype("assets/motivation.ttf", size = 36)
         #title
-        avg_char_width = sum(title_font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
+        avg_char_width = title_font.size
         max_char_count_title = int(700/avg_char_width)
         title = textwrap.fill(text = title, width = max_char_count_title).replace("\\n", "\n")
         #subtitle
-        avg_char_width = sum(subtitle_font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
+        avg_char_width = subtitle_font.size
         max_char_count = int(650/avg_char_width)
         subtitle = textwrap.fill(text = subtitle, width = max_char_count).replace("\\n", "\n")
         
@@ -667,7 +670,7 @@ class ImageCommands(commands.Cog):
         
         # Calculate the average length of a single character of our font.
         # Note: this takes into account the specific font and font size.
-        avg_char_width = sum(font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
+        avg_char_width = font.size
         # Translate this average length into a character count
         max_char_count = int(1670/ avg_char_width)
         # Create a wrapped text object using scaled character count
@@ -741,7 +744,7 @@ class ImageCommands(commands.Cog):
         meme_height = int(meme_width*aspect_ratio)
         
         font = ImageFont.truetype("assets/impact.ttf", size = 54)
-        avg_char_width = sum(font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
+        avg_char_width = font.size
         max_char_count_title = int(700/avg_char_width)
         caption = textwrap.fill(text = caption, width = max_char_count_title).replace("\\n", "\n")
         
@@ -807,7 +810,7 @@ class ImageCommands(commands.Cog):
         
         
         font = ImageFont.truetype("assets/whisper.ttf", size = 66)
-        avg_char_width = sum(font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
+        avg_char_width = font.size
         max_char_count_title = int(700/avg_char_width)
         caption = textwrap.fill(text = caption, width = max_char_count_title).replace("\\n", "\n")
         
