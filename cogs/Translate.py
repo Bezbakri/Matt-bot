@@ -54,9 +54,12 @@ class Translate(commands.Cog):
             await ctx.send(page)
 
     @commands.command(aliases=["englishPls"])
-    async def translateToEnglish(self, ctx, *, text):
+    async def translateToEnglish(self, ctx, *, text = None):
         """Translates text to English."""
         # Detection is a separate service, so its failure shouldn't block translation
+        if ctx.message.reference:
+            message = await ctx.channel.fetch_message(ctx.message.reference.message_id)
+            text = message.content
         try:
             detected = await asyncio.to_thread(
                 single_detection, text, api_key=TRANSLATION_API_KEY
@@ -68,8 +71,11 @@ class Translate(commands.Cog):
         await self.send_translation(ctx, text, "en")
 
     @commands.command()
-    async def translate(self, ctx, target, *, text):
+    async def translate(self, ctx, target, *, text = None):
         """Translate text to the specified language."""
+        if ctx.message.reference:
+            message = await ctx.channel.fetch_message(ctx.message.reference.message_id)
+            text = message.content
         await self.send_translation(ctx, text, target)
 
 

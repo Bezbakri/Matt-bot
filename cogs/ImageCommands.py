@@ -11,8 +11,6 @@ from discord.ext import commands
 import requests
 from PIL import Image, ImageDraw, ImageFont, ImageSequence, ImageOps
 import os
-from dotenv import load_dotenv
-from googleapiclient.discovery import build
 import random
 from datetime import datetime, timedelta
 import textwrap
@@ -20,14 +18,8 @@ from string import ascii_letters
 import io
 from pilmoji import Pilmoji
 import asyncio
+from ddgs import DDGS
 
-load_dotenv()
-
-api_key = os.getenv("GOOGLE_CUSTOM_SEARCH_API_TOKEN")
-cse_token = os.getenv("SEARCH_ENGINE_ID")
-TEST_SERVER_ID = os.getenv("TEST_SERVER_ID") #for testing slash commands
-
-resource = build("customsearch", 'v1', developerKey=api_key).cse()
 
 
 def member_role_color(member):
@@ -70,9 +62,8 @@ def convert_to_k(number):
 def search_images(query):
     """Return a list of (image_url, page_url). Swap this out to change search provider."""
     # Built per call: the client isn't thread-safe
-    service = build("customsearch", "v1", developerKey=api_key)
-    result = service.cse().list(q=query, cx=cse_token, searchType="image").execute()
-    return [(item["link"], item["image"]["contextLink"]) for item in result.get("items", [])]
+    results = DDGS().images(query, safesearch="on", max_results=30)
+    return [(item["image"], item["url"]) for item in results]
     
 class ImagePaginator(discord.ui.View):
     def __init__(self, author, query, results):
@@ -345,7 +336,7 @@ class ImageCommands(commands.Cog):
         # Note: this takes into account the specific font and font size.
         avg_char_width = font.size
         # Translate this average length into a character count
-        max_char_count = int(1050/ avg_char_width)
+        max_char_count = int(2200/ avg_char_width)
         # Create a wrapped text object using scaled character count
         text = textwrap.fill(text=text, width=max_char_count).replace("\\n", "\n")
         
@@ -411,70 +402,7 @@ class ImageCommands(commands.Cog):
              trump_tweet.save(image_binary, 'PNG')
              image_binary.seek(0)
              await ctx.send(file=discord.File(fp=image_binary, filename='trump_says.png'))
-        
-        
-        
-        #trump_tweet_path = "assets/trump_tweet.png"
-        
-        #trump_tweet.save(trump_tweet_path)
-        
-        #with open(trump_tweet_path, "rb") as fh:
-            #f = discord.File(fh, filename = "Trump_says.png")
-        #await ctx.channel.send(file = f)
-        
-        
-        #old version of doing this shit
-        #keeping it just because
-        
-        '''
-        
-        
-        mode = "RGB"
-        size = (1094, 283)
-        color = (255, 255, 255)
-        text_image = Image.new(mode, size, color)
-        
-        
-        font = ImageFont.truetype("assets/HelveticaNeueLight.ttf", size = 58)
-        
-        
-        writing_text = ImageDraw.Draw(text_image)
-        
-        # Calculate the average length of a single character of our font.
-        # Note: this takes into account the specific font and font size.
-        avg_char_width = sum(font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
-        # Translate this average length into a character count
-        max_char_count = int(text_image.size[0] * 1.2/ avg_char_width)
-        # Create a wrapped text object using scaled character count
-        text = textwrap.fill(text=text, width=max_char_count)
-        # Add text to the image
-        writing_text.text(xy=(0, 0), text=text, font=font, fill='#000000')
-                
-        
-        #text_image.save(text_image_path)
-        #await ctx.channel.send("Text image created.")
-        
-        trump_template = Image.open("assets/trump_tweet_template.png")
-        
-        trump_tweet = trump_template.copy()
-        trump_tweet.paste(text_image, (42, 150))
-        
-        font_ratio = ImageFont.truetype("assets/HelveticaNeueBold.ttf", size = 36)
-        retweets = retweets_and_likes_generator(8000, 100000)
-        likes = retweets_and_likes_generator(10000, 250000)
-        trump_tweet_ratio = ImageDraw.Draw(trump_tweet)
-        trump_tweet_ratio.text(xy = (42, 490), text = retweets, font = font_ratio, fill = "#438DCB")
-        trump_tweet_ratio.text(xy = (210, 490), text = likes, font = font_ratio, fill = "#438DCB")
-        
-        
-        trump_tweet_path = "assets/trump_tweet.png"
-        
-        trump_tweet.save(trump_tweet_path)
-        
-        with open(trump_tweet_path, "rb") as fh:
-            f = discord.File(fh, filename = "Trump_says.png")
-        await ctx.channel.send(file = f)
-        '''
+
         
     @commands.command(help = "Adds the morbius face filter to your image", aliases = ['morb',])
     async def morbius(self, ctx, image_link = None):
@@ -512,7 +440,7 @@ class ImageCommands(commands.Cog):
             font = ImageFont.truetype("assets/caption.ttf", size = 54)
             
             avg_char_width = font.size
-            max_char_count = int(650/avg_char_width)
+            max_char_count = int(1200/avg_char_width)
             caption = textwrap.fill(text = caption, width = max_char_count).replace("\\n", "\n")
             
             caption_y_dimension = 100
@@ -591,11 +519,11 @@ class ImageCommands(commands.Cog):
         subtitle_font = ImageFont.truetype("assets/motivation.ttf", size = 36)
         #title
         avg_char_width = title_font.size
-        max_char_count_title = int(700/avg_char_width)
+        max_char_count_title = int(1200/avg_char_width)
         title = textwrap.fill(text = title, width = max_char_count_title).replace("\\n", "\n")
         #subtitle
         avg_char_width = subtitle_font.size
-        max_char_count = int(650/avg_char_width)
+        max_char_count = int(1050/avg_char_width)
         subtitle = textwrap.fill(text = subtitle, width = max_char_count).replace("\\n", "\n")
         
         poster_y_dimension = meme_format_height + 250
@@ -672,7 +600,7 @@ class ImageCommands(commands.Cog):
         # Note: this takes into account the specific font and font size.
         avg_char_width = font.size
         # Translate this average length into a character count
-        max_char_count = int(1670/ avg_char_width)
+        max_char_count = int(3500/ avg_char_width)
         # Create a wrapped text object using scaled character count
         text = textwrap.fill(text=text, width=max_char_count).replace("\\n", "\n")
         
@@ -745,7 +673,7 @@ class ImageCommands(commands.Cog):
         
         font = ImageFont.truetype("assets/impact.ttf", size = 54)
         avg_char_width = font.size
-        max_char_count_title = int(700/avg_char_width)
+        max_char_count_title = int(1200/avg_char_width)
         caption = textwrap.fill(text = caption, width = max_char_count_title).replace("\\n", "\n")
         
         caption = caption.upper().partition("|")
@@ -811,7 +739,7 @@ class ImageCommands(commands.Cog):
         
         font = ImageFont.truetype("assets/whisper.ttf", size = 66)
         avg_char_width = font.size
-        max_char_count_title = int(700/avg_char_width)
+        max_char_count_title = int(1200/avg_char_width)
         caption = textwrap.fill(text = caption, width = max_char_count_title).replace("\\n", "\n")
         
         to_write = Pilmoji(image)
@@ -822,89 +750,6 @@ class ImageCommands(commands.Cog):
              image.save(image_binary, 'PNG')
              image_binary.seek(0)
              await ctx.send(file=discord.File(fp=image_binary, filename='whisper.png'))        
-            
-    
-    #slash version of trump command
-    # @discord.slash_command(name = "trumptwit", description = "Trump tweets what you say!")
-    # async def slash_command_cog(self, 
-    #                             interaction:Interaction,
-    #                             text:str 
-    #                             ):
-        
-                    
-    #     font = ImageFont.truetype("assets/HelveticaNeueLight.ttf", size = 58)
-        
-    #     # Calculate the average length of a single character of our font.
-    #     # Note: this takes into account the specific font and font size.
-    #     avg_char_width = sum(font.getsize(char)[0] for char in ascii_letters) / len(ascii_letters)
-    #     # Translate this average length into a character count
-    #     max_char_count = int(1050/ avg_char_width)
-    #     # Create a wrapped text object using scaled character count
-    #     text = textwrap.fill(text=text, width=max_char_count).replace("\\n", "\n")
-        
-    #     text_image_y_dimension = 100
-    #     for i in text:
-    #         if i == "\n":
-    #             text_image_y_dimension+=60
-        
-    #     mode = "RGB"
-    #     size = (1094, text_image_y_dimension)
-    #     color = (255, 255, 255)
-    #     text_image = Image.new(mode, size, color)
-        
-    #     #writing_text = ImageDraw.Draw(text_image)
-    #     writing_text = Pilmoji(text_image)
-    #     writing_text.text(xy=(0, 0), text=text, font=font, fill='#000000')
-        
-        
-        
-        
-    #     trump_tweet_header_path = "assets/trump_tweet_header.png"
-    #     trump_tweet_footer_path = "assets/trump_tweet_footer.png"
-        
-        
-    #     trump_tweet_footer = Image.open(trump_tweet_footer_path)
-    #     font_ratio = ImageFont.truetype("assets/HelveticaNeueBold.ttf", size = 36)
-    #     font_datestamp = ImageFont.truetype("assets/ArialMdm.ttf", size = 26)
-    #     retweets = retweets_and_likes_generator(8000, 100000)
-    #     likes = retweets_and_likes_generator(10000, 250000)
-    #     trump_tweet_ratio = ImageDraw.Draw(trump_tweet_footer)
-        
-    #     #the retweets-likes
-    #     trump_tweet_ratio.text(xy = (42, 45), text = retweets, font = font_ratio, fill = "#438DCB")
-    #     trump_tweet_ratio.text(xy = (210, 45), text = likes, font = font_ratio, fill = "#438DCB")
-        
-        
-        
-    #     #the datestamp
-        
-    #     timestamp, datestamp = date_generator()
-    #     trump_tweet_ratio.text(xy = (42, 134), text = timestamp, font = font_datestamp, fill = "#6E777E")
-    #     trump_tweet_ratio.text(xy = (170, 134), text = datestamp, font = font_datestamp, fill = "#6E777E")
-        
-        
-    #     trump_tweet_header = Image.open(trump_tweet_header_path)
-        
-        
-        
-    #     trump_tweet_y_dimension = text_image_y_dimension + 338
-    #     mode = "RGB"
-    #     size = (1200, trump_tweet_y_dimension)
-    #     color = (255, 255, 255)
-    #     trump_tweet = Image.new(mode, size, color)
-        
-    #     trump_tweet.paste(trump_tweet_header)
-    #     trump_tweet.paste(text_image, (42, 150))
-    #     trump_tweet.paste(trump_tweet_footer, (0, text_image_y_dimension+151))
-        
-        
-        
-        
-    #     with io.BytesIO() as image_binary:
-    #          trump_tweet.save(image_binary, 'PNG')
-    #          image_binary.seek(0)
-    #          await interaction.response.send_message(file=discord.File(fp=image_binary, filename='trump_says.png'))
-    
     
         
 

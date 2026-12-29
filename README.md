@@ -29,6 +29,6 @@ Also, the bot is written in nextcord, a fork of discord.py.
 
 <img src = "https://github.com/Bezbakri/Matt-bot/blob/main/assets/trump_tweet_example.png?raw=true" alt = "trump tweet example">
 
-[The file in question](cogs/ImageCommands.py#L308) (go to line 308)
+[The file in question](cogs/ImageCommands.py#L318) (go to line 318)
 
 (There is also a Biden version below)
