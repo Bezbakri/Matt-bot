@@ -90,7 +90,7 @@ async def on_ready():
 )        
 async def pls_respond(ctx):
     
-    await ctx.channel.send(f"<:20hype:924951455343968296> Meheheheh. Running since {display_time} GMT (<t:{utc_start_timestamp}:R> or <t:{utc_start_timestamp}>).")
+    await ctx.send(f"<:20hype:924951455343968296> Meheheheh. Running since {display_time} GMT (<t:{utc_start_timestamp}:R> or <t:{utc_start_timestamp}>).")
     
 
     
@@ -101,7 +101,7 @@ async def pls_respond(ctx):
     brief = "pong"
 )
 async def finally_work_pls(ctx):
-    await ctx.channel.send(f"pong :ping_pong:\nMy latency is **{round(bot.latency*1000)} ms**")
+    await ctx.send(f"pong :ping_pong:\nMy latency is **{round(bot.latency*1000)} ms**")
 
 # @bot.slash_command(name = "peeng", description = "Pongs back at ya. That's all.")
 # async def slash_test(interaction:Interaction):

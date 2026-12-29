@@ -275,7 +275,7 @@ The reason is the left's lack of work ethic ('go fast' rather than 'do it right'
             for i in range(number_of_emojis):
                 emoji_index = random.randint(0, 2)
                 password_ += emoji_list[emoji_index]
-            await ctx.channel.send(password_)
+            await ctx.send(password_)
     @commands.hybrid_command(
     name = "botlore",
     help = "Tells you about itself",
@@ -295,7 +295,7 @@ The reason is the left's lack of work ethic ('go fast' rather than 'do it right'
         channel_from_user = channel_from_user.rstrip(">")
         channel_to_send = self.bot.get_channel(int(channel_from_user))
         await channel_to_send.send(message)
-        await ctx.channel.send(f"Sent message to #{channel_to_send}")
+        await ctx.send(f"Sent message to #{channel_to_send}")
     
     @commands.command(
         name = "telephone",
