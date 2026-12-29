@@ -55,6 +55,16 @@ class owner(commands.Cog):
         else:
             await ctx.send('**`SUCCESS`**')
 
+    @commands.command()
+    @commands.is_owner()
+    async def sync(self, ctx, scope: str = "guild"):
+        if scope == "global":
+            synced = await self.bot.tree.sync()
+        else:
+            self.bot.tree.copy_global_to(guild=ctx.guild)
+            synced = await self.bot.tree.sync(guild=ctx.guild)
+        await ctx.send(f"Synced {len(synced)} commands ({scope}).")
+
 
 async def setup(bot):
     await bot.add_cog(owner(bot))
